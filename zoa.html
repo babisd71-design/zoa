@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8" />
+<title>ΤΑ ΖΩΑ ΤΗΣ ΦΑΡΜΑΣ – Κρυπτόλεξο</title>
+<style>
+ body { font-family: Arial, sans-serif; background: #fafafa; padding: 20px; }
+ #grid { display: grid; grid-template-columns: repeat(15, 40px); gap: 3px; margin-top: 20px; }
+ .cell { width: 40px; height: 40px; background: white; border: 1px solid #ccc; display: flex; justify-content: center; align-items: center; font-size: 20px; cursor: pointer; user-select: none; }
+ #wordlist { margin-top: 20px; font-size: 20px; }
+ .found { background: lightgreen !important; }
+ #message { font-size: 28px; color: green; margin-top: 15px; font-weight: bold; }
+ #timer { font-size: 22px; margin-top: 10px; }
+ button { padding: 10px 20px; font-size: 18px; margin: 10px 5px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>ΤΑ ΖΩΑ ΤΗΣ ΦΑΡΜΑΣ</h1>
+<p><strong>Δημιουργός:</strong> ΧΑΡΑΛΑΜΠΟΣ ΔΙΑΜΑΝΤΗΣ</p>
+<div id="timer">Χρόνος: 0 δευτερόλεπτα</div>
+<button onclick="startGame()">ΞΕΚΙΝΑ ΞΑΝΑ</button>
+<div id="wordlist"></div>
+<div id="grid"></div>
+<div id="message"></div>
+<script>
+const ALL_WORDS = [
+ "ΑΓΕΛΑΔΑ","ΚΟΤΑ","ΓΟΥΡΟΥΝΙ","ΚΑΤΣΙΚΑ","ΜΟΣΧΑΡΙ","ΠΑΠΙΑ","ΧΗΝΑ",
+ "ΑΛΟΓΟ","ΠΡΟΒΑΤΟ","ΣΚΥΛΟΣ","ΓΑΤΑ","ΓΑΪΔΟΥΡΙ","ΚΟΥΝΕΛΙ"
+];
+let words = [];
+let gridSize = 15;
+let grid = [];
+let timer = 0;
+let interval;
+let foundWords = [];
+function startTimer(){ clearInterval(interval); timer=0;
+ interval=setInterval(()=>{ timer++; document.getElementById("timer").innerText=`Χρόνος: ${timer} δευτερόλεπτα`; },1000);} 
+function startGame(){ document.getElementById("message").innerText="";
+ words = shuffle(ALL_WORDS).slice(0,8);
+ foundWords = [];
+ updateWordList();
+ buildGrid(); startTimer(); }
+function updateWordList(){ document.getElementById("wordlist").innerHTML = "<b>Λέξεις:</b> " + words.filter(w=>!foundWords.includes(w)).join(", "); }
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+function emptyGrid(){ grid=[]; for(let i=0;i<gridSize;i++){ grid[i]=[]; for(let j=0;j<gridSize;j++) grid[i][j]=""; }}
+function placeWord(word){ let placed=false, tries=0;
+ while(!placed && tries<200){ tries++;
+ let dir = Math.floor(Math.random()*3);
+ let r = Math.floor(Math.random()*gridSize);
+ let c = Math.floor(Math.random()*gridSize);
+ if(dir===0 && c+word.length<=gridSize){ 
+   let ok=true; for(let i=0;i<word.length;i++) if(grid[r][c+i]!=="" && grid[r][c+i]!==word[i]) ok=false;
+   if(ok){ for(let i=0;i<word.length;i++) grid[r][c+i]=word[i]; placed=true; }
+ }
+ if(dir===1 && r+word.length<=gridSize){ 
+   let ok=true; for(let i=0;i<word.length;i++) if(grid[r+i][c]!=="" && grid[r+i][c]!==word[i]) ok=false;
+   if(ok){ for(let i=0;i<word.length;i++) grid[r+i][c]=word[i]; placed=true; }
+ }
+ if(dir===2 && r+word.length<=gridSize && c+word.length<=gridSize){ 
+   let ok=true; for(let i=0;i<word.length;i++) if(grid[r+i][c+i]!=="" && grid[r+i][c+i]!==word[i]) ok=false;
+   if(ok){ for(let i=0;i<word.length;i++) grid[r+i][c+i]=word[i]; placed=true; }
+ }
+ }
+}
+function buildGrid(){ emptyGrid(); words.forEach(w=>placeWord(w));
+ for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++) if(grid[r][c]==="") grid[r][c]=randomLetter();
+ drawGrid();}
+function randomLetter(){ const A="ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ"; return A[Math.floor(Math.random()*A.length)]; }
+let selection = [];
+function drawGrid(){ const g=document.getElementById("grid"); g.innerHTML="";
+ for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++){
+   const cell=document.createElement("div"); cell.className="cell";
+   cell.dataset.row=r; cell.dataset.col=c;
+   cell.innerText=grid[r][c];
+   cell.onclick=()=>selectCell(cell);
+   g.appendChild(cell);
+ }}
+function selectCell(cell){ selection.push(cell); checkSelection(); }
+function checkSelection(){ let word = selection.map(c=>grid[c.dataset.row][c.dataset.col]).join("");
+ words.forEach(w=>{
+   if(word.endsWith(w)){
+     foundWords.push(w);
+     highlightWord(w);
+     selection=[];
+     updateWordList();
+     if(foundWords.length===words.length){ document.getElementById("message").innerText="ΜΠΡΑΒΟ!"; clearInterval(interval);} 
+   }
+ }); }
+function highlightWord(word){ for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++){
+   if(grid[r][c]===word[0]){
+     if(checkDirection(r,c,0,1,word)) colorDirection(r,c,0,1,word);
+     if(checkDirection(r,c,1,0,word)) colorDirection(r,c,1,0,word);
+     if(checkDirection(r,c,1,1,word)) colorDirection(r,c,1,1,word);
+   }
+ }}
+function checkDirection(r,c,dr,dc,word){ for(let i=0;i<word.length;i++){
+   if(r+i*dr>=gridSize || c+i*dc>=gridSize) return false;
+   if(grid[r+i*dr][c+i*dc]!==word[i]) return false;
+ } return true; }
+function colorDirection(r,c,dr,dc,word){ for(let i=0;i<word.length;i++){
+   let idx = r+i*dr;
+   let jdx = c+i*dc;
+   const index = idx*gridSize + jdx;
+   const cell = document.querySelectorAll('.cell')[index];
+   cell.style.backgroundColor = 'lightgreen';
+ }}
+startGame();
+</script>
+</body>
+</html>
